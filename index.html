@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Absensi Digital — Modern Mobile</title>
+  <!-- Supabase JS CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root {
+      --bg: #eef2ff;
+      --surface: rgba(255, 255, 255, 0.88);
+      --primary: #2563eb;
+      --primary-dark: #1d4ed8;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: rgba(148, 163, 184, 0.25);
+      --ok: #16a34a;
+      --bad: #dc2626;
+      --radius: 18px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Inter', system-ui, -apple-system, sans-serif; }
+
+    body {
+      min-height: 100vh;
+      background: linear-gradient(155deg, #3b82f6 0%, #1d4ed8 55%, #1e3a8a 100%);
+      display: flex;
+      justify-content: center;
+      padding: 18px 12px 36px;
+      color: var(--text);
+    }
+
+    .app {
+      width: 100%;
+      max-width: 420px;
+      min-height: 760px;
+      background: #f8fafc;
+      border-radius: 32px;
+      box-shadow: 0 28px 65px rgba(15, 23, 42, 0.35);
+      border: 6px solid rgba(255, 255, 255, 0.85);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .header {
+      padding: 16px 18px;
+      background: var(--surface);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .header h1 { font-size: 1.05rem; font-weight: 800; }
+    .badge {
+      font-size: 0.72rem;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: #dbeafe;
+      color: var(--primary-dark);
+      font-weight: 600;
+    }
+    .badge.ok { background: #dcfce7; color: #166534; }
+    .badge.err { background: #fee2e2; color: #991b1b; }
+
+    .body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 14px 14px 92px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .card {
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px;
+      box-shadow: 0 6px 20px rgba(15, 23, 42, 0.04);
+    }
+
+    .hero-clock {
+      background: linear-gradient(135deg, #2563eb, #1e40af);
+      color: #fff;
+      text-align: center;
+      padding: 18px 14px;
+      border: none;
+    }
+    .clock { font-size: 2.3rem; font-weight: 800; letter-spacing: 0.02em; }
+    .date { font-size: 0.82rem; opacity: 0.9; margin-top: 2px; }
+
+    /* Camera Box */
+    .cam-wrap {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 4/3;
+      background: #0f172a;
+      border-radius: 14px;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 10px 0;
+    }
+    video, canvas, img.preview {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .cam-overlay {
+      position: absolute;
+      bottom: 8px;
+      left: 8px;
+      right: 8px;
+      background: rgba(15, 23, 42, 0.65);
+      color: #fff;
+      font-size: 0.72rem;
+      padding: 6px 10px;
+      border-radius: 8px;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    label { display: block; font-size: 0.76rem; font-weight: 600; color: var(--muted); margin: 8px 0 4px; }
+    input, select, textarea {
+      width: 100%;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      padding: 9px 11px;
+      font-size: 0.86rem;
+      background: #fff;
+    }
+
+    .btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+    .btn {
+      width: 100%;
+      border: none;
+      border-radius: 12px;
+      padding: 11px 12px;
+      font-weight: 700;
+      font-size: 0.86rem;
+      cursor: pointer;
+      background: var(--primary);
+      color: #fff;
+      transition: transform 0.1s;
+    }
+    .btn.secondary { background: #e2e8f0; color: var(--text); }
+    .btn.success { background: var(--ok); }
+    .btn:active { transform: scale(0.98); }
+
+    .log-item {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      padding: 10px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      margin-top: 8px;
+      font-size: 0.82rem;
+    }
+    .log-thumb {
+      width: 44px;
+      height: 44px;
+      border-radius: 10px;
+      object-fit: cover;
+      background: #e2e8f0;
+    }
+
+    .nav {
+      position: absolute;
+      bottom: 0; left: 0; right: 0;
+      background: rgba(255,255,255,0.95);
+      backdrop-filter: blur(10px);
+      border-top: 1px solid var(--border);
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      padding: 8px 4px 10px;
+    }
+    .nav button {
+      border: none;
+      background: none;
+      color: var(--muted);
+      font-size: 0.7rem;
+      font-weight: 600;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      cursor: pointer;
+    }
+    .nav button.active { color: var(--primary); }
+    .hidden { display: none !important; }
+
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #0f172a;
+      color: #fff;
+      padding: 10px 16px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s;
+      z-index: 99;
+    }
+    .toast.show { opacity: 1; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="header">
+      <div>
+        <h1 id="pageTitle">Absensi Kamera</h1>
+        <div style="font-size:0.72rem;color:var(--muted);">GitHub Pages + Supabase API</div>
+      </div>
+      <span class="badge" id="connBadge">Cek Koneksi...</span>
+    </div>
+
+    <div class="body">
+      <!-- TAB ABSENSI & KAMERA -->
+      <section data-tab="absen">
+        <div class="card hero-clock">
+          <div class="clock" id="clockMain">00:00:00</div>
+          <div class="date" id="dateMain">-</div>
+        </div>
+
+        <div class="card" style="margin-top:10px;">
+          <label for="namaInput">Nama Siswa / Pegawai</label>
+          <input id="namaInput" placeholder="Contoh: Andi Pratama" />
+
+          <label for="nisInput">NIS / ID</label>
+          <input id="nisInput" placeholder="Contoh: 2026001" />
+
+          <div class="cam-wrap">
+            <video id="video" autoplay playsinline muted></video>
+            <canvas id="canvas" class="hidden"></canvas>
+            <img id="preview" class="preview hidden" alt="Hasil foto" />
+            <div class="cam-overlay">
+              <span id="camStatus">Kamera belum aktif</span>
+              <span id="gpsStatus">GPS: -</span>
+            </div>
+          </div>
+
+          <div class="btn-row">
+            <button class="btn secondary" onclick="startCamera()">📷 Aktifkan Kamera</button>
+            <button class="btn secondary" onclick="capturePhoto()">📸 Ambil Foto</button>
+          </div>
+          <div class="btn-row">
+            <button class="btn" onclick="submitAbsen('Masuk')">✅ Absen Masuk</button>
+            <button class="btn success" onclick="submitAbsen('Pulang')">🏁 Absen Pulang</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB RIWAYAT ABSENSI (DARI SUPABASE) -->
+      <section data-tab="riwayat" class="hidden">
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <strong style="font-size:0.9rem;">Riwayat Absensi (Live DB)</strong>
+            <button class="badge" style="border:none;cursor:pointer;" onclick="loadAbsensi()">Refresh</button>
+          </div>
+          <div id="absensiList" style="font-size:0.82rem;color:var(--muted);margin-top:6px;">Memuat data...</div>
+        </div>
+      </section>
+
+      <!-- TAB SURAT IZIN -->
+      <section data-tab="izin" class="hidden">
+        <div class="card">
+          <strong style="font-size:0.9rem;">Ajukan Surat Izin</strong>
+          <label>Kepada Guru / Wali Kelas</label>
+          <select id="izinGuru">
+            <option>Wali Kelas</option>
+            <option>Admin Sekolah</option>
+          </select>
+          <label>Tanggal</label>
+          <input type="date" id="izinTanggal" />
+          <label>Jenis Izin</label>
+          <select id="izinJenis">
+            <option>Sakit</option>
+            <option>Keperluan</option>
+            <option>Keluarga</option>
+          </select>
+          <label>Keterangan</label>
+          <textarea id="izinKet" rows="3" placeholder="Tulis alasan izin..."></textarea>
+          <button class="btn" style="margin-top:10px;" onclick="submitIzin()">Kirim ke Supabase</button>
+        </div>
+      </section>
+
+      <!-- TAB PENGATURAN API KEY -->
+      <section data-tab="setting" class="hidden">
+        <div class="card">
+          <strong style="font-size:0.9rem;">Konfigurasi API Key</strong>
+          <p style="font-size:0.78rem;color:var(--muted);margin-top:4px;">
+            Anda dapat mengatur URL & Anon Key Supabase langsung dari sini (tersimpan di <code>localStorage</code> browser) atau hardcode di script.
+          </p>
+          <label>Supabase Project URL</label>
+          <input id="cfgUrl" placeholder="https://xxxx.supabase.co" />
+          <label>Supabase Anon API Key</label>
+          <input id="cfgKey" placeholder="eyJhbGciOiJIUzI1NiIs..." />
+          <button class="btn" style="margin-top:10px;" onclick="saveConfig()">Simpan & Sambungkan</button>
+        </div>
+      </section>
+    </div>
+
+    <nav class="nav">
+      <button class="active" data-nav="absen" onclick="switchTab('absen')">📷<span>Absen</span></button>
+      <button data-nav="riwayat" onclick="switchTab('riwayat')">📋<span>Riwayat</span></button>
+      <button data-nav="izin" onclick="switchTab('izin')">📝<span>Izin</span></button>
+      <button data-nav="setting" onclick="switchTab('setting')">⚙️<span>API Key</span></button>
+    </nav>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    // ====== GANTI DENGAN KREDENSIAL SUPABASE ANDA ======
+    const DEFAULT_URL = localStorage.getItem('sb_url') || 'https://YOUR_PROJECT_ID.supabase.co';
+    const DEFAULT_KEY = localStorage.getItem('sb_key') || 'YOUR_SUPABASE_ANON_KEY';
+    // ===================================================
+
+    let sb = null;
+    let stream = null;
+    let photoBlob = null;
+    let lastDistance = 0;
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.add('show');
+      setTimeout(() => t.classList.remove('show'), 2500);
+    }
+
+    function initSupabase(url, key) {
+      const badge = document.getElementById('connBadge');
+      try {
+        if (!url.startsWith('http') || key.includes('YOUR_SUPABASE')) {
+          badge.textContent = 'Belum Disetel';
+          badge.className = 'badge err';
+          return;
+        }
+        sb = window.supabase.createClient(url, key);
+        badge.textContent = 'Supabase Aktif';
+        badge.className = 'badge ok';
+        document.getElementById('cfgUrl').value = url;
+        document.getElementById('cfgKey').value = key;
+      } catch (e) {
+        badge.textContent = 'Koneksi Gagal';
+        badge.className = 'badge err';
+      }
+    }
+
+    function saveConfig() {
+      const url = document.getElementById('cfgUrl').value.trim();
+      const key = document.getElementById('cfgKey').value.trim();
+      localStorage.setItem('sb_url', url);
+      localStorage.setItem('sb_key', key);
+      initSupabase(url, key);
+      showToast('Konfigurasi API disimpan!');
+    }
+
+    function switchTab(tab) {
+      const titles = { absen: 'Absensi Kamera', riwayat: 'Riwayat Absensi', izin: 'Surat Izin', setting: 'Pengaturan API' };
+      document.getElementById('pageTitle').textContent = titles[tab];
+      document.querySelectorAll('[data-tab]').forEach(s => s.classList.toggle('hidden', s.dataset.tab !== tab));
+      document.querySelectorAll('.nav button').forEach(b => b.classList.toggle('active', b.dataset.nav === tab));
+      if (tab === 'riwayat') loadAbsensi();
+    }
+
+    function updateClock() {
+      const now = new Date();
+      document.getElementById('clockMain').textContent = now.toTimeString().slice(0, 8);
+      document.getElementById('dateMain').textContent = now.toLocaleDateString('id-ID', {
+        weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'
+      });
+    }
+
+    // GPS sederhana (simulasi atau asli)
+    function checkGPS() {
+      if (!navigator.geolocation) {
+        document.getElementById('gpsStatus').textContent = 'GPS: Tidak didukung';
+        return;
+      }
+      navigator.geolocation.getCurrentPosition(
+        pos => {
+          lastDistance = Math.round(pos.coords.accuracy);
+          document.getElementById('gpsStatus').textContent = `Akurasi: ±${lastDistance}m`;
+        },
+        () => {
+          document.getElementById('gpsStatus').textContent = 'GPS: Ditolak';
+        }
+      );
+    }
+
+    // Kamera WebRTC
+    async function startCamera() {
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: false });
+        const video = document.getElementById('video');
+        video.srcObject = stream;
+        video.classList.remove('hidden');
+        document.getElementById('preview').classList.add('hidden');
+        document.getElementById('camStatus').textContent = 'Kamera Aktif';
+        checkGPS();
+      } catch (err) {
+        showToast('Izin kamera ditolak / perangkat tidak mendukung');
+      }
+    }
+
+    function capturePhoto() {
+      const video = document.getElementById('video');
+      const canvas = document.getElementById('canvas');
+      const preview = document.getElementById('preview');
+      if (!stream) return showToast('Aktifkan kamera terlebih dahulu');
+
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+      canvas.getContext('2d').drawImage(video, 0, 0);
+
+      canvas.toBlob(blob => {
+        photoBlob = blob;
+        preview.src = URL.createObjectURL(blob);
+        preview.classList.remove('hidden');
+        video.classList.add('hidden');
+        document.getElementById('camStatus').textContent = 'Foto siap dikirim';
+      }, 'image/jpeg', 0.8);
+    }
+
+    async function submitAbsen(tipe) {
+      if (!sb) return showToast('Isi API Key Supabase di tab API Key terlebih dahulu');
+      const nama = document.getElementById('namaInput').value.trim();
+      const nis = document.getElementById('nisInput').value.trim();
+      if (!nama) return showToast('Isi Nama terlebih dahulu');
+
+      let foto_url = null;
+      if (photoBlob) {
+        const fileName = `${Date.now()}_${nis || 'user'}.jpg`;
+        const { error: upErr } = await sb.storage.from('foto-absensi').upload(fileName, photoBlob, { contentType: 'image/jpeg' });
+        if (upErr) return showToast('Gagal upload foto: ' + upErr.message);
+        const { data: pub } = sb.storage.from('foto-absensi').getPublicUrl(fileName);
+        foto_url = pub.publicUrl;
+      }
+
+      const { error } = await sb.from('absensi').insert([{
+        nama_siswa: nama,
+        nis: nis,
+        tipe: tipe,
+        jarak_meter: lastDistance,
+        foto_url: foto_url
+      }]);
+
+      if (error) return showToast('Gagal simpan: ' + error.message);
+      showToast(`Absen ${tipe} berhasil tersimpan!`);
+      photoBlob = null;
+    }
+
+    async function loadAbsensi() {
+      const box = document.getElementById('absensiList');
+      if (!sb) { box.textContent = 'Supabase belum terhubung.'; return; }
+      const { data, error } = await sb.from('absensi').select('*').order('created_at', { ascending: false }).limit(20);
+      if (error) { box.textContent = 'Error: ' + error.message; return; }
+      if (!data.length) { box.textContent = 'Belum ada data absensi.'; return; }
+
+      box.innerHTML = data.map(row => `
+        <div class="log-item">
+          <img class="log-thumb" src="${row.foto_url || ''}" onerror="this.style.visibility='hidden'" />
+          <div style="flex:1;">
+            <div><strong>${row.nama_siswa}</strong> (${row.tipe})</div>
+            <div style="color:var(--muted);font-size:0.74rem;">${new Date(row.created_at).toLocaleString('id-ID')} • ${row.nis || '-'}</div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    async function submitIzin() {
+      if (!sb) return showToast('Isi API Key Supabase terlebih dahulu');
+      const payload = {
+        guru_tujuan: document.getElementById('izinGuru').value,
+        tanggal: document.getElementById('izinTanggal').value || new Date().toISOString().slice(0, 10),
+        jenis: document.getElementById('izinJenis').value,
+        keterangan: document.getElementById('izinKet').value.trim()
+      };
+      const { error } = await sb.from('surat_izin').insert([payload]);
+      if (error) return showToast('Gagal kirim izin: ' + error.message);
+      document.getElementById('izinKet').value = '';
+      showToast('Surat izin tersimpan di Supabase!');
+    }
+
+    setInterval(updateClock, 1000);
+    updateClock();
+    initSupabase(DEFAULT_URL, DEFAULT_KEY);
+  </script>
+</body>
+</html>
